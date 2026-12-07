@@ -1,0 +1,15 @@
+# Build output
+/site
+/.guix-profile
+
+# Editor and tooling
+.idea/
+.vscode/
+*.swp
+.cache/
+
+# Environment
+.env
+
+# Agent-local notes: machine facts, never published
+AGENTS.local.md
