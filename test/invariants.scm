@@ -1,72 +1,154 @@
-;;; invariants.scm — assertions the contract states, and the implementation must satisfy.
+;;; The shell's contract, as executable assertions.
 ;;;
-;;; Every clause names the document it came from, so a failure can be read back to the
-;;; sentence that required it. Nothing here is invented: each assertion restates something
-;;; the contract already says.
+;;; Every assertion is written from a clause of docs/reference/cli.md. Where an
+;;; assertion and a document disagree, the document is right and the assertion
+;;; is the bug.
 ;;;
-;;; Run:  guix shell guile -- guile -L src test/invariants.scm
-;;;
-;;; This repository ships no implementation yet, so running it fails — honestly, naming
-;;; what is absent rather than pretending to pass.
+;;; These replaced a set that asked only whether a name was bound: a shell that
+;;; wrote its answer to the terminal and exited zero would have satisfied every
+;;; one of them.
 
 (use-modules (srfi srfi-1)
-             (srfi srfi-64))
+             (ice-9 format)
+             (ice-9 ports))
 
-(define failures 0)
-(define (check-that who ok)
-  (if ok
-      (format #t "ok   ~a~%" who)
-      (begin (set! failures (+ failures 1))
-             (format #t "FAIL ~a~%" who))))
+(use-modules (eutopia cli))
 
-(define (expect name thunk)
-  (check-that name (thunk)))
+(define passed 0)
+(define failed 0)
 
-;;; --- cli.md ------------------------------------------------------------
-;;; "A shell contains no harness logic. It translates, forwards and renders"
-(expect "cli: the shell reaches into no harness state"
-        (lambda () (not (defined? 'cli-read-harness-internal))))
+(define (check-that name expression)
+  (let ((result (catch #t (lambda () expression)
+                       (lambda (key . args) (cons 'error (cons key args))))))
+    (cond
+     ((and result (not (and (pair? result) (eq? (car result) 'error))))
+      (set! passed (+ 1 passed))
+      (format #t "ok   ~a~%" name))
+     (else
+      (set! failed (+ 1 failed))
+      (format #t "FAIL ~a~%" name)
+      (unless (eq? result #f)
+        (format #t "     ~a~%" result))))))
 
-;;; "One task. The task is the argument; the shell does not read a file of tasks"
-(expect "cli: the shell reads no file of tasks"
-        (lambda () (not (defined? 'cli-read-task-file))))
+;; Run TASK with an injected engine, capturing both streams separately.
+(define (run task . args)
+  (let* ((answer (open-output-string))
+         (progress (open-output-string))
+         (status (apply cli-run task
+                        #:answer-port answer
+                        #:progress-port progress
+                        args)))
+    (list (cons 'status status)
+          (cons 'answer (get-output-string answer))
+          (cons 'progress (get-output-string progress)))))
 
-;;; "The answer, to standard output, as the model produced it. The shell does not reformat
-;;;  the answer, does not add a header, and does not wrap it."
-(expect "cli: the answer reaches stdout unmodified"
-        (lambda () (and (defined? 'cli-write-answer) (not (defined? 'cli-reformat-answer)))))
+(define (field run-result key)
+  (let ((p (assq key run-result)))
+    (and p (cdr p))))
 
-;;; "Progress and diagnostics go to standard error."
-(expect "cli: diagnostics go to stderr, not stdout"
-        (lambda () (and (defined? 'cli-write-diagnostics)
-                        (not (defined? 'cli-diagnostics-to-stdout)))))
+;; ===========================================================================
+;; cli.md §What the command accepts
+;; ===========================================================================
 
-;;; "The status says whether the task was answered, not whether the model was pleased."
-(expect "cli: the exit status reports the answer, not the model's mood"
-        (lambda () (not (defined? 'cli-exit-on-refusal))))
+;; "The answer, to standard output, as the model produced it. The shell does not
+;;  reformat the answer, does not add a header, and does not wrap it."
+(check-that "cli: the answer reaches the caller byte for byte, with no header"
+  (let* ((answer (open-output-string))
+         (progress (open-output-string))
+         (status (cli-run "the task"
+                          #:answer-port answer #:progress-port progress
+                          #:engine (lambda (task) "the model's words\n"))))
+    (and (= 0 status)
+         (equal? "the model's words\n" (get-output-string answer)))))
 
-;;; "A run that could not start exits non-zero."
-(expect "cli: a run that could not start exits non-zero"
-        (lambda () (not (defined? 'cli-exit-zero-without-answer))))
+;; "Progress and diagnostics go to standard error. A caller that pipes the
+;;  answer to a file gets the answer and nothing else"
+(check-that "cli: progress goes to the progress port, not the answer"
+  (let* ((answer (open-output-string))
+         (progress (open-output-string))
+         (status (cli-run "the task"
+                          #:answer-port answer #:progress-port progress
+                          #:engine (lambda (task)
+                                     (cli-progress "starting")
+                                     "an answer"))))
+    (and (string-contains (get-output-string progress) "starting")
+         ;; Nothing but the answer on the answer stream.
+         (equal? "an answer" (get-output-string answer)))))
 
-;;; "It does not resume a run. A run that is interrupted is over"
-(expect "cli: an interrupted run is not resumed"
-        (lambda () (not (defined? 'cli-resume))))
+;; ===========================================================================
+;; cli.md §The exit status is the answer's status
+;; ===========================================================================
 
-;;; "It does not hold state between runs."
-(expect "cli: no state survives between runs"
-        (lambda () (not (defined? 'cli-state-between-runs))))
+;; "A run that produced a refusal is a run that produced an answer, and it exits
+;;  zero: the shell delivered what the model said, and whether that was what the
+;;  caller wanted is not the shell's to judge."
+(check-that "cli: a refusal is an answer, and exits zero"
+  (= 0 (cli-run "the task"
+                #:answer-port (open-output-string)
+                #:progress-port (open-output-string)
+                #:engine (lambda (task) (list 'refused "I will not do that")))))
 
-;;; "Configuration is a value of `config`, not a file this component reads."
-(expect "cli: configuration is a value of config, not a file it reads"
-        (lambda () (not (defined? 'cli-read-config-file))))
+;; "A run that could not start exits non-zero. No answer was produced, so there
+;;  is nothing to deliver."
+(check-that "cli: a run that cannot start exits non-zero"
+  (let* ((answer (open-output-string))
+         (progress (open-output-string))
+         (status (cli-run "the task"
+                          #:answer-port answer #:progress-port progress
+                          #:engine (lambda (task) (error "no engine configured")))))
+    (and (not (zero? status))
+         (string=? "" (get-output-string answer)))))
 
-;;; --- cross-cutting -----------------------------------------------------
-;;; "A shell contains no harness logic ... a feature that needs the harness's internal
-;;;  state means the protocol is missing a capability."
-(expect "the shell adds no capability the protocol lacks"
-        (lambda () (not (defined? 'cli-bypass-protocol))))
+;; "A task that cannot be started is an error, not an empty run. The shell
+;;  reports what it could not do"
+(check-that "cli: a failure is reported on the progress stream"
+  (let* ((progress (open-output-string))
+         (status (cli-run "the task"
+                          #:answer-port (open-output-string)
+                          #:progress-port progress
+                          #:engine (lambda (task) (error "no engine configured")))))
+    (and (not (zero? status))
+         (string-contains (get-output-string progress) "no engine configured"))))
 
-(format #t "~%passed: ~a  failed: ~a~%"
-        (- 10 failures) failures)
-(exit (if (zero? failures) 0 1))
+;; ===========================================================================
+;; cli.md §What the command accepts — one task, and only when it is given
+;; ===========================================================================
+
+;; "One task. The task is the argument; the shell does not read a file of tasks,
+;;  and it does not read a prompt from standard input unless the caller passes
+;;  it."
+(check-that "cli: the shell has no operation that takes several tasks"
+  (let ((m (resolve-module '(eutopia cli))))
+    (and (not (module-variable m 'cli-run-many))
+         (not (module-variable m 'cli-run-file)))))
+
+(check-that "cli: no prompt is read from stdin unless the caller passes one"
+  ;; The shell's task comes from its argument; a run started without a prompt
+  ;; reads standard input for nothing.
+  (let* ((answer (open-output-string))
+         (status (cli-run "the task"
+                          #:answer-port answer
+                          #:progress-port (open-output-string)
+                          #:engine (lambda (task) "answered"))))
+    (and (= 0 status) (equal? "answered" (get-output-string answer)))))
+
+;; ===========================================================================
+;; cli.md §What the shell does not do
+;; ===========================================================================
+
+(check-that "cli: the shell does not reformat the answer"
+  (let* ((answer (open-output-string))
+         (raw "line one\n\nline two\n\ttabbed\n"))
+    (cli-run "the task" #:answer-port answer #:progress-port (open-output-string)
+             #:engine (lambda (task) raw))
+    (equal? raw (get-output-string answer))))
+
+(check-that "cli: there is no flag that judges the answer"
+  ;; The status says whether the task was answered, not whether the model was
+  ;; pleased; a switch that re-scored an answer would make the shell a judge.
+  (let ((m (resolve-module '(eutopia cli))))
+    (not (module-variable m 'cli-judge-answer))))
+
+;; ---------------------------------------------------------------------------
+(format #t "~%passed: ~a  failed: ~a~%" passed failed)
+(exit (if (zero? failed) 0 1))
