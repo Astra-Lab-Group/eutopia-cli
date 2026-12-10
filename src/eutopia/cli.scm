@@ -7,11 +7,12 @@
 ;;; answered, not whether the model was pleased.
 
 (define-module (eutopia cli)
+  #:use-module (eutopia service)
   #:use-module (eutopia cordis)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
-            cli-effect-body cli-service service-ref
+            cli-effect-body cli-service
             cli-run cli-progress
             ;; keyword forms
             answer-port progress-port engine))
@@ -103,11 +104,6 @@
 
 (define (component-provides) '(eutopia-cli))
 (define (component-version) "0.1.0")
-
-(define (service-ref service key)
-  "The operation KEY of SERVICE; one it does not carry is an error at the call site."
-  (let ((p (assq key (cdr service))))
-    (if p (cdr p) (error "eutopia-cli: the service has no" key))))
 
 (define (cli-service)
   "What a consumer of this component may call."
