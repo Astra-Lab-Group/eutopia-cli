@@ -64,6 +64,38 @@ exits.
 `cli` is named in the composition alongside the instance it talks to, so a deployment that
 runs no command line — one reached only through a protocol surface — carries no shell.
 
+## Form in this release
+
+**0.1.0 ships the shell as a program**, because there is no protocol to be reached through.
+It takes an instance path and a task, and exits with the answer's status:
+
+```sh
+eutopia --instance ./local.scm "list the files here"
+```
+
+**Booting is the composition's work, called by the program.** The shell does not read an
+instance document itself: it asks the composition for a running instance and hands the task
+to the loop, so what the shell decides is still only what to run and what to write.
+
+**The program is the run's entry, and it is named `eutopia-main`.** It takes the arguments,
+asks the composition to load the instance at that path, and builds the engine the shell runs
+from the loop's service:
+
+```sh
+eutopia --instance ./local.scm "list the files here"
+```
+
+**An argument the program does not recognise is reported, not ignored.** A misspelled flag
+that is silently skipped changes which instance runs, and the run then answers from a document
+nobody named.
+
+**No `--instance` is an error before anything starts.** There is no default document, in the
+same way there is no default role.
+
+**The row form arrives with the protocol layer.** Once a client can reach the harness through
+protocol, `cli` becomes a row like any other frontend, and a deployment that runs no command
+line names no shell. Until then the program is the entry, because nothing else can be.
+
 ## The obligation it carries
 
 The layer this belongs to is necessary: a complete agent can be run from a command line.

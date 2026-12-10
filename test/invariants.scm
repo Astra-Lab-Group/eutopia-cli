@@ -150,5 +150,65 @@
     (not (module-variable m 'cli-judge-answer))))
 
 ;; ---------------------------------------------------------------------------
+
+;;; ---------------------------------------------------------------------------
+;;; The component contract, checked for every component this repository ships.
+;;;
+;;; assembly.md §What a component is: a module exports what it provides, the version it is,
+;;; its effect body and its service, plus the reader a consumer uses. An operation reached
+;;; by calling the module is a second interface.
+;;; ---------------------------------------------------------------------------
+
+(define (module-export-list name)
+  "The names the module called NAME exports."
+  (let ((iface (resolve-interface name)) (out '()))
+    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
+    out))
+
+(define (component-contract-holds? module)
+  (let ((iface (module-export-list module)))
+    (and (if (memq 'component-provides iface) #t #f)
+         (if (memq 'component-version iface) #t #f))))
+
+;; ---------------------------------------------------------------------------
+;; The program's arguments (cli.md §Form in this release)
+;; ---------------------------------------------------------------------------
+
+;; cli.md: "One task. The task is the argument." Everything after the instance path is the
+;; task, so a task containing a word that looks like a flag is still a task.
+(check-that "the task is what follows the instance path"
+  (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
+      #f
+      (let* ((mod (resolve-module '(eutopia cli)))
+             (parse (module-ref mod 'cli-arguments)))
+        (equal? (parse '("--instance" "local.scm" "list" "the" "files"))
+                (list (cons 'instance "local.scm")
+                      (cons 'task "list the files"))))))
+
+;; cli.md: "An argument the program does not recognise is reported, not ignored." A silently
+;; skipped flag changes which instance runs.
+(check-that "an unrecognised argument is reported"
+  (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
+      #f
+      (let* ((mod (resolve-module '(eutopia cli)))
+             (parse (module-ref mod 'cli-arguments)))
+        (catch 'cli-unknown-argument
+          (lambda () (parse '("--instnace" "local.scm" "task")) #f)
+          (lambda (key . args) #t)))))
+
+;; cli.md: "No `--instance` is an error before anything starts. There is no default document,
+;; in the same way there is no default role."
+(check-that "no instance path is an error"
+  (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
+      #f
+      (let* ((mod (resolve-module '(eutopia cli)))
+             (parse (module-ref mod 'cli-arguments)))
+        (catch 'cli-no-instance
+          (lambda () (parse '("do something")) #f)
+          (lambda (key . args) #t)))))
+
+(check-that "eutopia-cli exports the component contract"
+  (component-contract-holds? '(eutopia cli)))
+
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
