@@ -21,7 +21,7 @@ check: docs compile contract
 compile:
 	@fail=0; \
 	for f in $$(find src -name '*.scm' | sort); do \
-	  err=$$(guild compile -W3 -o /tmp/compile-check.go "$$f" 2>&1 \
+	  err=$$(guild compile -W3 -L src -L ../eutopia/src -L ../eutopia-cordis/src -o /tmp/compile-check.go "$$f" 2>&1 \
 	        | grep -E '^[^ ]+:[0-9]+:[0-9]+: (warning|error):' | grep -v 'unknown warning'); \
 	  if [ -n "$$err" ]; then echo "$$err"; fail=1; fi; \
 	done; \

@@ -13,7 +13,7 @@
   #:export (
             component-provides component-version
             cli-effect-body cli-service
-            cli-run cli-progress
+            cli-run cli-progress cli-arguments cli-main
             ;; keyword forms
             answer-port progress-port engine))
 
@@ -97,6 +97,46 @@
            (else
             (deliver answer answer-port)
             0))))))
+
+;; ---------------------------------------------------------------------------
+;; The program (cli.md §Form in this release)
+;; ---------------------------------------------------------------------------
+
+(define (cli-arguments argv)
+  "What the arguments say: an alist carrying `instance` and `task`.
+
+   cli.md: one task, and the task is the argument. Everything that is not the instance flag is
+   task, so a task word that looks like a flag stays a task. A flag this program does not know
+   is reported rather than skipped, because skipping one changes which document runs, and the
+   run would then answer from a document nobody named."
+  (let walk ((rest argv) (instance #f) (words '()))
+    (cond
+     ((null? rest)
+      (unless instance
+        (throw 'cli-no-instance))
+      (unless (pair? words)
+        (throw 'cli-no-task))
+      (list (cons 'instance instance)
+            (cons 'task (string-join (reverse words) " "))))
+     ((string=? (car rest) "--instance")
+      (if (and (pair? (cdr rest)) (not (string-prefix? "--" (cadr rest))))
+          (walk (cddr rest) (cadr rest) words)
+          (throw 'cli-no-instance)))
+     ((string-prefix? "--" (car rest))
+      (throw 'cli-unknown-argument (car rest)))
+     (else (walk (cdr rest) instance (cons (car rest) words))))))
+
+(define* (cli-main argv #:key (boot #f))
+  "The program: parse, ask the composition for the instance, run the task, return the status.
+
+   `boot` is the composition's entry, passed in rather than required here: this module does not
+   depend on the harness repository, so a deployment that runs no command line carries no path
+   to one."
+  (let* ((parsed (cli-arguments argv))
+         (path (cdr (assq 'instance parsed)))
+         (text (cdr (assq 'task parsed)))
+         (engine (and boot (boot path))))
+    (cli-run text #:engine engine)))
 
 ;; ---------------------------------------------------------------------------
 ;; The component
