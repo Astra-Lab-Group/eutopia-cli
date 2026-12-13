@@ -101,3 +101,14 @@ line names no shell. Until then the program is the entry, because nothing else c
 The layer this belongs to is necessary: a complete agent can be run from a command line.
 `cli` ships with the harness, and it has no "disabled" configuration — a deployment that
 runs no command line names no shell, rather than switching the component off.
+
+## When the answer is streamed
+
+**A delta is progress, not the answer.** The model may produce text before it produces its reply;
+those pieces go to the progress stream, because the answer stream carries the answer once. A
+consumer that pipes the output receives exactly what the model concluded, which is the contract
+this program already had; a reader watching the terminal sees the text arrive.
+
+**A surface ends on the terminating event, not on the last piece of text.** The call emits its
+terminating event after the format has produced everything, and a surface that closed on the last
+piece would close one event early.
