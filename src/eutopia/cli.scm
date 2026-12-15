@@ -8,12 +8,13 @@
 
 (define-module (eutopia cli)
   #:use-module (eutopia service)
+  #:use-module (eutopia agent-loop)
   #:use-module (eutopia cordis)
   #:use-module (ice-9 format)
   #:export (
             component-provides component-version
             cli-effect-body cli-service
-            cli-run cli-progress cli-arguments cli-main
+            cli-run cli-progress cli-delta cli-arguments cli-main
             ;; keyword forms
             answer-port progress-port engine))
 
@@ -46,6 +47,21 @@
 ;; One run
 ;; ---------------------------------------------------------------------------
 
+;; A surface showing text as it arrives writes pieces of one line, not one line per piece.
+;; The piece goes to the progress stream: a piped consumer must receive the answer exactly once,
+;; at the end, so a delta written to the answer stream would arrive twice.
+(define (cli-delta text)
+  "Write one piece of text as it arrives, without ending the line."
+  (let ((port (or (current-progress) (current-error-port))))
+    (display text port)
+    (force-output port)))
+
+;; What a run hands its sink: the text a model produced, and nothing else. A terminating event is
+;; not text, and a tool call is for the transcript rather than for the reader watching a line.
+(define (cli-event event)
+  (when (and (pair? event) (eq? (car event) 'text) (pair? (cdr event)))
+    (cli-delta (cadr event))))
+
 (define (deliver answer port)
   "Write ANSWER to PORT exactly as produced: no header, no reformatting, no
    wrapping. A refusal is an answer like any other."
@@ -73,7 +89,8 @@
   ;; The progress stream is set for the run rather than passed down: a caller
   ;; reports progress from wherever it happens to be, and it should not have to
   ;; thread a port through every frame to do it.
-  (parameterize ((current-progress progress-port))
+  (parameterize ((current-progress progress-port)
+                 (current-event-sink cli-event))
     (run-one-run task engine answer-port progress-port prompt)))
 
 (define (run-one-run task engine answer-port progress-port prompt)
