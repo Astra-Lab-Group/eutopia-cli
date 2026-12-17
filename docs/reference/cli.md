@@ -66,24 +66,28 @@ runs no command line — one reached only through a protocol surface — carries
 
 ## Form in this release
 
-**0.1.0 ships the shell as a program**, because there is no protocol to be reached through.
-It takes an instance path and a task, and exits with the answer's status:
+**The shell is a program, and the command names one thing: the deployment's ipsitas.** The
+form it runs in is the document's, not the launcher's — a profile and its patch decide whether
+this deployment is a one-shot run or a surface a client drives, and a flag choosing between
+them would be a second place the form is stated.
 
 ```sh
-eutopia --instance ./local.scm "list the files here"
+eutopia --instance ./agent.scm                     ; the form the document declares
+eutopia --instance ./agent.scm "list the files"   ; one shot: a task is given
 ```
+
+**A task on the command line is a one-shot run.** It is handed to the loop, and the process
+exits with the answer's status.
+
+**A command line naming no task asks the document what surface it declares.** A document that
+assembles a protocol surface is served on the current input and output until the input ends;
+a document that assembles none and was given no task has nothing to do, and the shell reports
+that rather than exiting zero.
 
 **Booting is the composition's work, called by the program.** The shell does not read an
-instance document itself: it asks the composition for a running instance and hands the task
-to the loop, so what the shell decides is still only what to run and what to write.
-
-**The program is the run's entry, and it is named `eutopia-main`.** It takes the arguments,
-asks the composition to load the instance at that path, and builds the engine the shell runs
-from the loop's service:
-
-```sh
-eutopia --instance ./local.scm "list the files here"
-```
+instance document itself: it asks the composition for a running instance and hands it the
+task, or the surface the document names, so what the shell decides is still only what to run
+and what to write.
 
 **An argument the program does not recognise is reported, not ignored.** A misspelled flag
 that is silently skipped changes which instance runs, and the run then answers from a document

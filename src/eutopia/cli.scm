@@ -120,21 +120,24 @@
 ;; ---------------------------------------------------------------------------
 
 (define (cli-arguments argv)
-  "What the arguments say: an alist carrying `instance` and `task`.
+  "What the arguments say: an alist carrying `instance`, and `task` when the command line names
+   one.
 
-   cli.md: one task, and the task is the argument. Everything that is not the instance flag is
-   task, so a task word that looks like a flag stays a task. A flag this program does not know
-   is reported rather than skipped, because skipping one changes which document runs, and the
-   run would then answer from a document nobody named."
+   cli.md: the deployment is named on the command line — its ipsitas document — and the form it
+   runs in is that document's, not the launcher's. A task on the command line is a one-shot
+   run; a command line naming no task asks the document for the surface it declares. Everything
+   that is not the instance flag is the task, so a task word that looks like a flag stays a
+   task. A flag this program does not know is reported rather than skipped, because skipping
+   one changes which document runs, and the run would then answer from a document nobody
+   named."
   (let walk ((rest argv) (instance #f) (words '()))
     (cond
      ((null? rest)
       (unless instance
         (throw 'cli-no-instance))
-      (unless (pair? words)
-        (throw 'cli-no-task))
       (list (cons 'instance instance)
-            (cons 'task (string-join (reverse words) " "))))
+            (cons 'task (and (pair? words)
+                             (string-join (reverse words) " ")))))
      ((string=? (car rest) "--instance")
       (if (and (pair? (cdr rest)) (not (string-prefix? "--" (cadr rest))))
           (walk (cddr rest) (cadr rest) words)
@@ -143,17 +146,37 @@
       (throw 'cli-unknown-argument (car rest)))
      (else (walk (cdr rest) instance (cons (car rest) words))))))
 
-(define* (cli-main argv #:key (boot #f))
-  "The program: parse, ask the composition for the instance, run the task, return the status.
+(define* (cli-main argv #:key (boot #f) (serve #f))
+  "The program: parse the arguments, and either answer the task or drive the surface the
+   deployment declares.
 
-   `boot` is the composition's entry, passed in rather than required here: this module does not
-   depend on the harness repository, so a deployment that runs no command line carries no path
-   to one."
+   `boot` and `serve` are the composition's entries, passed in rather than required here: this
+   module does not depend on the harness repository, so a deployment that runs no command line
+   carries no path to one.
+
+   A task on the command line is a one-shot run through `boot`. A command line with no task
+   asks the deployment's document what surface it declares: `serve` answers a procedure that
+   drives it, or #f for a document that declares none — and a document that declares none and
+   was given no task has nothing to do, which is reported rather than exiting zero."
   (let* ((parsed (cli-arguments argv))
          (path (cdr (assq 'instance parsed)))
-         (text (cdr (assq 'task parsed)))
-         (engine (and boot (boot path))))
-    (cli-run text #:engine engine)))
+         (text (cdr (assq 'task parsed))))
+    (cond
+     (text
+      (cli-run text #:engine (and boot (boot path))))
+     (serve
+      (let ((driver (serve path)))
+        (if driver
+            (begin (driver) 0)
+            (begin
+              (display "cli: no task given, and the deployment declares no protocol surface\n"
+                       (current-error-port))
+              (force-output (current-error-port))
+              1))))
+     (else
+      (display "cli: no task given\n" (current-error-port))
+      (force-output (current-error-port))
+      1))))
 
 ;; ---------------------------------------------------------------------------
 ;; The component
