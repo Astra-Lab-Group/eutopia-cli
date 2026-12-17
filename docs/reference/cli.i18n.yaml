@@ -4,8 +4,8 @@
 # section, for a reader. Re-record with:
 #   python3 scripts/verify-pairing.py --write
 /1:  # One task, one run, one output
-  en: 510f9d18847962cf
-  zh: f2562b3a09fbee7c
+  en: bffd564d1a0e034d
+  zh: 5f02aeff62d8b5bd
 /2/2:  # One task, one run, one output › Scope
   en: 1b7952ef2dd43936
   zh: 6e981c21b2d5ea0c
@@ -21,15 +21,15 @@
 /6/6:  # One task, one run, one output › What the shell does not do
   en: 100cc01c42571a5e
   zh: 037882370b8355d8
-/7/7:  # One task, one run, one output › Composition
-  en: 89436417e50fc881
-  zh: 4cb8ca5e017366dc
+/7/7:  # One task, one run, one output › It is a program, not a component
+  en: c141a2c6c0c10dd7
+  zh: 0664d5cb972e30be
 /8/8:  # One task, one run, one output › Form in this release
   en: 0cc7f05ec5e60d03
   zh: 0ca5205519fe9a8d
 /9/9:  # One task, one run, one output › The obligation it carries
-  en: b3ffcdaf95e84a09
-  zh: a8730289cc00297f
+  en: df6e80e7e3934e08
+  zh: 7c25b2bb60b56a4e
 /10/10:  # One task, one run, one output › When the answer is streamed
   en: 05f4f1bf945fdb03
   zh: 46337391675dfb00

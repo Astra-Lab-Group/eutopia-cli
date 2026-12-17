@@ -7,7 +7,7 @@ channel.
 A shell contains no harness logic. It translates, forwards and renders; a feature that needs
 the harness's internal state means the protocol is missing a capability.
 
-`eutopia-cli` is the component this repository ships.
+`eutopia-cli` is the package this repository ships: the program a command line runs.
 
 ## Scope
 
@@ -59,10 +59,11 @@ task.
 It does not hold state between runs. The shell is a process that starts, runs one task and
 exits.
 
-## Composition
+## It is a program, not a component
 
-`cli` is named in the composition alongside the instance it talks to, so a deployment that
-runs no command line — one reached only through a protocol surface — carries no shell.
+**A component is loaded by an instance document; the program loads the document** — so the
+shell is the program's, not a row: no document names it, and nothing reads a service from
+it. A deployment reached only through a protocol surface carries no shell at all.
 
 ## Form in this release
 
@@ -103,8 +104,8 @@ line names no shell. Until then the program is the entry, because nothing else c
 ## The obligation it carries
 
 The layer this belongs to is necessary: a complete agent can be run from a command line.
-`cli` ships with the harness, and it has no "disabled" configuration — a deployment that
-runs no command line names no shell, rather than switching the component off.
+The shell ships with the harness, and it has no "disabled" configuration — a deployment that
+runs no command line names no shell, rather than switching one off.
 
 ## When the answer is streamed
 

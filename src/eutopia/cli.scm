@@ -7,13 +7,9 @@
 ;;; answered, not whether the model was pleased.
 
 (define-module (eutopia cli)
-  #:use-module (eutopia service)
   #:use-module (eutopia agent-loop)
-  #:use-module (eutopia cordis)
   #:use-module (ice-9 format)
   #:export (
-            component-provides component-version
-            cli-effect-body cli-service
             cli-run cli-progress cli-delta cli-arguments cli-main
             ;; keyword forms
             answer-port progress-port engine))
@@ -177,21 +173,3 @@
       (display "cli: no task given\n" (current-error-port))
       (force-output (current-error-port))
       1))))
-
-;; ---------------------------------------------------------------------------
-;; The component
-;; ---------------------------------------------------------------------------
-
-(define (component-provides) '(eutopia-cli))
-(define (component-version) "0.1.0")
-
-(define (cli-service)
-  "What a consumer of this component may call."
-  (list 'service
-        (cons 'run cli-run)
-        (cons 'progress cli-progress)))
-
-(define (cli-effect-body ctx config)
-  "The component's effect body. The kernel calls it as `(body instance-ctx config)`."
-  (ctx-provide ctx 'eutopia-cli (cli-service)))
-
