@@ -174,8 +174,9 @@
 ;; The program's arguments (cli.md §Form in this release)
 ;; ---------------------------------------------------------------------------
 
-;; cli.md: "One task. The task is the argument." Everything after the instance path is the
-;; task, so a task containing a word that looks like a flag is still a task.
+;; cli.md: the deployment is named on the command line, and a task on it is a one-shot run.
+;; Everything after the instance path is the task, so a task containing a word that looks like
+;; a flag is still a task.
 (check-that "the task is what follows the instance path"
   (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
       #f
@@ -206,6 +207,18 @@
         (catch 'cli-no-instance
           (lambda () (parse '("do something")) #f)
           (lambda (key . args) #t)))))
+
+;; cli.md: the form a deployment runs in is its document's. A command line naming no task is
+;; not an error: it asks the document for the surface it declares.
+(check-that "a command line with no task names the deployment, not a task"
+  (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
+      #f
+      (let* ((mod (resolve-module '(eutopia cli)))
+             (parse (module-ref mod 'cli-arguments))
+             (parsed (parse '("--instance" "agent.scm"))))
+        (and (equal? (cdr (assq 'instance parsed)) "agent.scm")
+             (equal? (cdr (assq 'task parsed)) #f)
+             #t))))
 
 (check-that "eutopia-cli exports the component contract"
   (component-contract-holds? '(eutopia cli)))
