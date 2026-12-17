@@ -151,25 +151,6 @@
 
 ;; ---------------------------------------------------------------------------
 
-;;; ---------------------------------------------------------------------------
-;;; The component contract, checked for every component this repository ships.
-;;;
-;;; assembly.md §What a component is: a module exports what it provides, the version it is,
-;;; its effect body and its service, plus the reader a consumer uses. An operation reached
-;;; by calling the module is a second interface.
-;;; ---------------------------------------------------------------------------
-
-(define (module-export-list name)
-  "The names the module called NAME exports."
-  (let ((iface (resolve-interface name)) (out '()))
-    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
-    out))
-
-(define (component-contract-holds? module)
-  (let ((iface (module-export-list module)))
-    (and (if (memq 'component-provides iface) #t #f)
-         (if (memq 'component-version iface) #t #f))))
-
 ;; ---------------------------------------------------------------------------
 ;; The program's arguments (cli.md §Form in this release)
 ;; ---------------------------------------------------------------------------
@@ -220,8 +201,14 @@
              (equal? (cdr (assq 'task parsed)) #f)
              #t))))
 
-(check-that "eutopia-cli exports the component contract"
-  (component-contract-holds? '(eutopia cli)))
+;;; cli.md §Form in this release: "the shell is a program, and the command names one thing".
+;;; program.md: the program is not a component. The shell has no component contract: no
+;;; document names it and nothing reads a service from it.
+(check-that "the shell is a program, not a component"
+  (let ((iface (resolve-interface '(eutopia cli))))
+    (and (not (module-variable iface 'component-provides))
+         (not (module-variable iface 'cli-service))
+         #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
