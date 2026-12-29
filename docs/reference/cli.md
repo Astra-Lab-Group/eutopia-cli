@@ -7,7 +7,7 @@ channel.
 A shell contains no harness logic. It translates, forwards and renders; a feature that needs
 the harness's internal state means the protocol is missing a capability.
 
-`eutopia-cli` is the component this repository ships.
+`eutopia-cli` is the package this repository ships: the program a command line runs.
 
 ## Scope
 
@@ -59,31 +59,36 @@ task.
 It does not hold state between runs. The shell is a process that starts, runs one task and
 exits.
 
-## Composition
+## It is a program, not a component
 
-`cli` is named in the composition alongside the instance it talks to, so a deployment that
-runs no command line — one reached only through a protocol surface — carries no shell.
+**A component is loaded by an instance document; the program loads the document** — so the
+shell is the program's, not a row: no document names it, and nothing reads a service from
+it. A deployment reached only through a protocol surface carries no shell at all.
 
 ## Form in this release
 
-**0.1.0 ships the shell as a program**, because there is no protocol to be reached through.
-It takes an instance path and a task, and exits with the answer's status:
+**The shell is a program, and the command names one thing: the deployment's ipsitas.** The
+form it runs in is the document's, not the launcher's — a profile and its patch decide whether
+this deployment is a one-shot run or a surface a client drives, and a flag choosing between
+them would be a second place the form is stated.
 
 ```sh
-eutopia --instance ./local.scm "list the files here"
+eutopia --instance ./agent.scm                     ; the form the document declares
+eutopia --instance ./agent.scm "list the files"   ; one shot: a task is given
 ```
+
+**A task on the command line is a one-shot run.** It is handed to the loop, and the process
+exits with the answer's status.
+
+**A command line naming no task asks the document what surface it declares.** A document that
+assembles a protocol surface is served on the current input and output until the input ends;
+a document that assembles none and was given no task has nothing to do, and the shell reports
+that rather than exiting zero.
 
 **Booting is the composition's work, called by the program.** The shell does not read an
-instance document itself: it asks the composition for a running instance and hands the task
-to the loop, so what the shell decides is still only what to run and what to write.
-
-**The program is the run's entry, and it is named `eutopia-main`.** It takes the arguments,
-asks the composition to load the instance at that path, and builds the engine the shell runs
-from the loop's service:
-
-```sh
-eutopia --instance ./local.scm "list the files here"
-```
+instance document itself: it asks the composition for a running instance and hands it the
+task, or the surface the document names, so what the shell decides is still only what to run
+and what to write.
 
 **An argument the program does not recognise is reported, not ignored.** A misspelled flag
 that is silently skipped changes which instance runs, and the run then answers from a document
@@ -99,8 +104,8 @@ line names no shell. Until then the program is the entry, because nothing else c
 ## The obligation it carries
 
 The layer this belongs to is necessary: a complete agent can be run from a command line.
-`cli` ships with the harness, and it has no "disabled" configuration — a deployment that
-runs no command line names no shell, rather than switching the component off.
+The shell ships with the harness, and it has no "disabled" configuration — a deployment that
+runs no command line names no shell, rather than switching one off.
 
 ## When the answer is streamed
 

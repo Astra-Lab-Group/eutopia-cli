@@ -151,31 +151,13 @@
 
 ;; ---------------------------------------------------------------------------
 
-;;; ---------------------------------------------------------------------------
-;;; The component contract, checked for every component this repository ships.
-;;;
-;;; assembly.md §What a component is: a module exports what it provides, the version it is,
-;;; its effect body and its service, plus the reader a consumer uses. An operation reached
-;;; by calling the module is a second interface.
-;;; ---------------------------------------------------------------------------
-
-(define (module-export-list name)
-  "The names the module called NAME exports."
-  (let ((iface (resolve-interface name)) (out '()))
-    (module-for-each (lambda (sym var) (set! out (cons sym out))) iface)
-    out))
-
-(define (component-contract-holds? module)
-  (let ((iface (module-export-list module)))
-    (and (if (memq 'component-provides iface) #t #f)
-         (if (memq 'component-version iface) #t #f))))
-
 ;; ---------------------------------------------------------------------------
 ;; The program's arguments (cli.md §Form in this release)
 ;; ---------------------------------------------------------------------------
 
-;; cli.md: "One task. The task is the argument." Everything after the instance path is the
-;; task, so a task containing a word that looks like a flag is still a task.
+;; cli.md: the deployment is named on the command line, and a task on it is a one-shot run.
+;; Everything after the instance path is the task, so a task containing a word that looks like
+;; a flag is still a task.
 (check-that "the task is what follows the instance path"
   (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
       #f
@@ -207,8 +189,26 @@
           (lambda () (parse '("do something")) #f)
           (lambda (key . args) #t)))))
 
-(check-that "eutopia-cli exports the component contract"
-  (component-contract-holds? '(eutopia cli)))
+;; cli.md: the form a deployment runs in is its document's. A command line naming no task is
+;; not an error: it asks the document for the surface it declares.
+(check-that "a command line with no task names the deployment, not a task"
+  (if (not (module-defined? (resolve-module '(eutopia cli)) 'cli-arguments))
+      #f
+      (let* ((mod (resolve-module '(eutopia cli)))
+             (parse (module-ref mod 'cli-arguments))
+             (parsed (parse '("--instance" "agent.scm"))))
+        (and (equal? (cdr (assq 'instance parsed)) "agent.scm")
+             (equal? (cdr (assq 'task parsed)) #f)
+             #t))))
+
+;;; cli.md §Form in this release: "the shell is a program, and the command names one thing".
+;;; program.md: the program is not a component. The shell has no component contract: no
+;;; document names it and nothing reads a service from it.
+(check-that "the shell is a program, not a component"
+  (let ((iface (resolve-interface '(eutopia cli))))
+    (and (not (module-variable iface 'component-provides))
+         (not (module-variable iface 'cli-service))
+         #t)))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))
