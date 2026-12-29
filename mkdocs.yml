@@ -1,5 +1,6 @@
 site_name: eutopia-cli
 site_description: One task, one run, one output — the command-line shell for Eutopia.
+site_url: https://astra-lab-group.github.io/eutopia-cli/
 repo_url: https://github.com/Astra-Lab-Group/eutopia-cli
 
 theme:
