@@ -10,7 +10,8 @@
 
 (use-modules (srfi srfi-1)
              (ice-9 format)
-             (ice-9 ports))
+             (ice-9 ports)
+             (rnrs io ports))
 
 (use-modules (eutopia cli))
 
@@ -209,6 +210,30 @@
     (and (not (module-variable iface 'component-provides))
          (not (module-variable iface 'cli-service))
          #t)))
+
+;;; The answer goes to standard output and a session file is UTF-8, so a shell started
+;;; without a locale must still write UTF-8: Guile takes a port's encoding from the locale
+;;; at the moment the port is opened, and a process on `ANSI_X3.4-1968` turns every
+;;; non-ASCII character into `?` — the answer is gone before anyone reads it. The shell
+;;; puts the process on a UTF-8 locale itself rather than trusting whoever started it.
+(check-that "the shell sets a UTF-8 locale, whatever the environment said"
+  (begin
+    (cli-set-locale!)
+    (let* ((path (string-append (or (getenv "TMPDIR") "/tmp")
+                                "/eutopia-cli-utf8-probe.txt"))
+           (port (open-output-file path))
+           (enc (port-encoding port))
+           (text (string (integer->char #x4e2d) (integer->char #x6587))))
+      (display text port)
+      (close-port port)
+      (let* ((in (open-input-file path #:binary #t))
+             (bytes (let loop ((acc '()))
+                      (let ((b (get-u8 in)))
+                        (if (eof-object? b) (reverse acc)
+                            (loop (cons b acc)))))))
+        (close-port in)
+        (and (equal? enc "UTF-8")
+             (equal? bytes '(#xe4 #xb8 #xad #xe6 #x96 #x87)))))))
 
 (format #t "~%passed: ~a  failed: ~a~%" passed failed)
 (exit (if (zero? failed) 0 1))

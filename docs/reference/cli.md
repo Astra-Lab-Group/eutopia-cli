@@ -33,6 +33,12 @@ answer, does not add a header, and does not wrap it.
 **Progress and diagnostics go to standard error.** A caller that pipes the answer to a file
 gets the answer and nothing else; a caller that reads the terminal sees both.
 
+**The program speaks UTF-8 whatever the environment says.** A port's encoding is fixed when
+it is opened, and Guile takes it from the locale the process started with; a service manager
+that passes no `LANG` leaves the process on `ANSI_X3.4-1968`, and every character above
+U+007F becomes `?` before anything reads it back. The shell sets a UTF-8 locale itself at
+start-up rather than trusting whoever started it.
+
 ## The exit status is the answer's status
 
 | Status | Meaning |

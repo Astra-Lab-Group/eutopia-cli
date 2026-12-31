@@ -10,7 +10,7 @@
   #:use-module (eutopia agent-loop)
   #:use-module (ice-9 format)
   #:export (
-            cli-run cli-progress cli-delta cli-arguments cli-main
+            cli-run cli-progress cli-delta cli-arguments cli-main cli-set-locale!
             ;; keyword forms
             answer-port progress-port engine))
 
@@ -20,6 +20,20 @@
   (syntax-rules () ((_ v) (list 'progress-port v))))
 (define-syntax engine
   (syntax-rules () ((_ v) (list 'engine v))))
+
+;;; A port's encoding is fixed when the port is opened, and Guile takes it from the locale
+;;; the process was started with. A service manager that passes no LANG leaves the process
+;;; on `ANSI_X3.4-1968`: every non-ASCII character written to a port — a session file, an
+;;; event stream, a child's stdin — becomes `?`, and the text is gone before anything can
+;;; read it back. The program knows what it speaks (UTF-8 on the wire, UTF-8 in a session
+;;; file), so it sets the locale itself rather than depending on who started it.
+(define (cli-set-locale!)
+  "Put this process on a UTF-8 locale, whatever the environment says."
+  (or (setlocale LC_ALL "C.UTF-8")
+      (setlocale LC_ALL "en_US.utf8")
+      (setlocale LC_ALL "en_US.UTF-8")
+      (setlocale LC_ALL "")
+      #t))
 
 ;; ---------------------------------------------------------------------------
 ;; Progress
@@ -157,6 +171,8 @@
   (let* ((parsed (cli-arguments argv))
          (path (cdr (assq 'instance parsed)))
          (text (cdr (assq 'task parsed))))
+    ;; Before any port is opened: the encoding a port gets is the locale's at that moment.
+    (cli-set-locale!)
     (cond
      (text
       (cli-run text #:engine (and boot (boot path))))
